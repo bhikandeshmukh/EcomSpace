@@ -39,9 +39,9 @@ function RechargeContent() {
   useEffect(() => {
     fetch("/api/companies").then((r) => r.json()).then((d) => {
       setCompanies(d.companies || [])
-      if (!selectedCompanyId && d.companies?.length > 0) setSelectedCompanyId(d.companies[0].id)
+      if (!preselectedCompany && d.companies?.length > 0) setSelectedCompanyId(d.companies[0].id)
     }).finally(() => setLoading(false))
-  }, [])
+  }, [preselectedCompany])
 
   useEffect(() => {
     if (!selectedCompanyId) return

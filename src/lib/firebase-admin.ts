@@ -1,6 +1,8 @@
 import { initializeApp, getApps, cert, type ServiceAccount } from "firebase-admin/app"
 import { getFirestore } from "firebase-admin/firestore"
 import { getAuth } from "firebase-admin/auth"
+import { existsSync, readFileSync } from "node:fs"
+import { join } from "node:path"
 
 function getServiceAccount(): ServiceAccount {
   // 1. Check for JSON string in env (Vercel / production)
@@ -10,22 +12,19 @@ function getServiceAccount(): ServiceAccount {
   }
 
   // 2. Fallback: read from file (local dev)
-  const fs = require("fs")
-  const path = require("path")
-
   const envPath = process.env.FIREBASE_SERVICE_ACCOUNT_KEY_PATH || ""
-  if (envPath && fs.existsSync(envPath)) {
-    return JSON.parse(fs.readFileSync(envPath, "utf-8")) as ServiceAccount
+  if (envPath && existsSync(envPath)) {
+    return JSON.parse(readFileSync(envPath, "utf-8")) as ServiceAccount
   }
 
   const candidates = [
-    path.join(process.cwd(), "serviceAccountKey.json"),
-    path.join(process.cwd(), "src", "firebase", "serviceAccountKey.json"),
+    join(process.cwd(), "serviceAccountKey.json"),
+    join(process.cwd(), "src", "firebase", "serviceAccountKey.json"),
   ]
 
   for (const p of candidates) {
-    if (fs.existsSync(p)) {
-      return JSON.parse(fs.readFileSync(p, "utf-8")) as ServiceAccount
+    if (existsSync(p)) {
+      return JSON.parse(readFileSync(p, "utf-8")) as ServiceAccount
     }
   }
 

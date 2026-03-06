@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react"
 import { useParams } from "next/navigation"
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -10,7 +10,7 @@ import { Label } from "@/components/ui/label"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog"
-import { Users, AppWindow, Wallet, BarChart3, Plus, Edit2, Loader2, Shield, ToggleLeft, ToggleRight } from "lucide-react"
+import { Users, AppWindow, Wallet, BarChart3, Plus, Loader2, ToggleLeft, ToggleRight } from "lucide-react"
 import { formatCurrency, formatNumber, formatDateTime } from "@/lib/utils"
 import { toast } from "sonner"
 import type { Company, User, AppPermission, UsageHistory } from "@/types"
@@ -57,7 +57,10 @@ export default function CompanyDetailPage() {
       .finally(() => setLoading(false))
   }
 
-  useEffect(() => { fetchData() }, [companyId])
+  useEffect(() => {
+    fetchData()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [companyId])
 
   const handleCreateUser = async () => {
     if (!newUsername || !newPassword) { toast.error("Username and password required"); return }

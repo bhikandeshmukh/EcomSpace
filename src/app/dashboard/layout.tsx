@@ -26,15 +26,15 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const pathname = usePathname()
   const router = useRouter()
   const [sidebarOpen, setSidebarOpen] = useState(false)
-  const [email, setEmail] = useState("")
+  const [email] = useState(() =>
+    typeof window === "undefined" ? "Admin" : (localStorage.getItem("admin_email") || "Admin")
+  )
 
   useEffect(() => {
     const token = localStorage.getItem("admin_token")
     if (!token) {
       router.replace("/login")
-      return
     }
-    setEmail(localStorage.getItem("admin_email") || "Admin")
   }, [router])
 
   const handleLogout = async () => {

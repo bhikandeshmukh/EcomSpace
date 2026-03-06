@@ -9,7 +9,7 @@ import { Badge } from "@/components/ui/badge"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog"
 import { Plus, Search, Loader2, KeyRound } from "lucide-react"
-import { formatNumber, formatDateTime } from "@/lib/utils"
+import { formatNumber } from "@/lib/utils"
 import { toast } from "sonner"
 import type { User, Company } from "@/types"
 

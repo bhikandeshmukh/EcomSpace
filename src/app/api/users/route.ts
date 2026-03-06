@@ -3,20 +3,35 @@ import { db } from "@/lib/firebase-admin"
 import { FieldValue } from "firebase-admin/firestore"
 import bcryptjs from "bcryptjs"
 
+function parseBoolean(value: unknown, fallback = false) {
+  if (typeof value === "boolean") return value
+  if (typeof value === "string") {
+    const normalized = value.trim().toLowerCase()
+    if (normalized === "true") return true
+    if (normalized === "false") return false
+  }
+  if (typeof value === "number") return value === 1
+  return fallback
+}
+
 export async function GET(req: NextRequest) {
   try {
     const companyId = req.nextUrl.searchParams.get("companyId")
 
     if (companyId) {
       const usersSnap = await db.collection("companies").doc(companyId).collection("users").get()
-      const users = usersSnap.docs.map((d) => ({
-        id: d.id,
-        companyId,
-        ...d.data(),
-        passwordHash: undefined,
-        lastLoginAt: d.data().lastLoginAt?.toDate?.()?.toISOString() || "",
-        createdAt: d.data().createdAt?.toDate?.()?.toISOString() || "",
-      }))
+      const users = usersSnap.docs.map((d) => {
+        const data = d.data()
+        return {
+          id: d.id,
+          companyId,
+          ...data,
+          isLoggedIn: parseBoolean(data.isLoggedIn),
+          passwordHash: undefined,
+          lastLoginAt: data.lastLoginAt?.toDate?.()?.toISOString() || "",
+          createdAt: data.createdAt?.toDate?.()?.toISOString() || "",
+        }
+      })
       return NextResponse.json({ users })
     }
 
@@ -33,6 +48,7 @@ export async function GET(req: NextRequest) {
           companyId: companyDoc.id,
           companyName: companyDoc.data().name || companyDoc.id,
           ...userData,
+          isLoggedIn: parseBoolean(userData.isLoggedIn),
           passwordHash: undefined,
           lastLoginAt: userData.lastLoginAt?.toDate?.()?.toISOString() || "",
           createdAt: userData.createdAt?.toDate?.()?.toISOString() || "",
@@ -99,7 +115,7 @@ export async function PUT(req: NextRequest) {
     const updateData: Record<string, unknown> = {}
     if (displayName !== undefined) updateData.displayName = displayName.trim()
     if (role !== undefined) updateData.role = role
-    if (isDeleted !== undefined) updateData.isDeleted = Boolean(isDeleted)
+    if (isDeleted !== undefined) updateData.isDeleted = parseBoolean(isDeleted)
     if (password) updateData.passwordHash = await bcryptjs.hash(password, 12)
 
     await db.collection("companies").doc(companyId).collection("users").doc(userId).update(updateData)

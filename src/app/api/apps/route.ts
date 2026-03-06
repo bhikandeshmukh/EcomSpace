@@ -2,6 +2,19 @@ import { NextRequest, NextResponse } from "next/server"
 import { db } from "@/lib/firebase-admin"
 import { FieldValue } from "firebase-admin/firestore"
 
+async function syncAppNameToCompanyPermissions(appId: string, appName: string) {
+  const companiesSnap = await db.collection("companies").get()
+  await Promise.all(
+    companiesSnap.docs.map(async (companyDoc) => {
+      const permRef = companyDoc.ref.collection("appPermissions").doc(appId)
+      const permSnap = await permRef.get()
+      if (permSnap.exists) {
+        await permRef.update({ appName, updatedAt: FieldValue.serverTimestamp() })
+      }
+    })
+  )
+}
+
 // GET all global apps
 export async function GET() {
   try {
@@ -46,6 +59,71 @@ export async function POST(req: NextRequest) {
     })
 
     return NextResponse.json({ id: docId, success: true })
+  } catch (err) {
+    return NextResponse.json({ error: String(err) }, { status: 500 })
+  }
+}
+
+// PUT - Update global app definition
+export async function PUT(req: NextRequest) {
+  try {
+    const body = await req.json()
+    const { appId, appName, description } = body
+
+    if (!appId?.trim()) {
+      return NextResponse.json({ error: "App ID required" }, { status: 400 })
+    }
+
+    const docId = appId.trim()
+    const existing = await db.collection("apps").doc(docId).get()
+    if (!existing.exists) {
+      return NextResponse.json({ error: "App not found" }, { status: 404 })
+    }
+
+    const updateData: Record<string, unknown> = { updatedAt: FieldValue.serverTimestamp() }
+    if (appName !== undefined) updateData.appName = String(appName).trim()
+    if (description !== undefined) updateData.description = String(description).trim()
+
+    await db.collection("apps").doc(docId).update(updateData)
+
+    if (appName !== undefined) {
+      await syncAppNameToCompanyPermissions(docId, String(appName).trim())
+    }
+
+    return NextResponse.json({ success: true })
+  } catch (err) {
+    return NextResponse.json({ error: String(err) }, { status: 500 })
+  }
+}
+
+// DELETE - remove global app and all company app permissions
+export async function DELETE(req: NextRequest) {
+  try {
+    const appId = req.nextUrl.searchParams.get("appId")?.trim()
+    if (!appId) {
+      return NextResponse.json({ error: "appId query param required" }, { status: 400 })
+    }
+
+    const appRef = db.collection("apps").doc(appId)
+    const existing = await appRef.get()
+    if (!existing.exists) {
+      return NextResponse.json({ error: "App not found" }, { status: 404 })
+    }
+
+    const companiesSnap = await db.collection("companies").get()
+    await Promise.all(
+      companiesSnap.docs.map(async (companyDoc) => {
+        const permRef = companyDoc.ref.collection("appPermissions").doc(appId)
+        const permSnap = await permRef.get()
+        if (permSnap.exists) {
+          await permRef.delete()
+        }
+      })
+    )
+
+    await appRef.delete()
+
+    return NextResponse.json({ success: true })
   } catch (err) {
     return NextResponse.json({ error: String(err) }, { status: 500 })
   }

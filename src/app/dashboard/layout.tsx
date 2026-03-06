@@ -4,7 +4,7 @@ import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import { useState, useEffect } from "react"
 import {
-  LayoutDashboard, Building2, Users, AppWindow, Wallet,
+  LayoutDashboard, Building2, Users, AppWindow, Shield, Wallet,
   BarChart3, LogOut, Menu, X, ChevronRight
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -17,7 +17,8 @@ const navItems = [
   { href: "/dashboard", label: "Overview", icon: LayoutDashboard },
   { href: "/dashboard/companies", label: "Companies", icon: Building2 },
   { href: "/dashboard/users", label: "Users", icon: Users },
-  { href: "/dashboard/apps", label: "App Access", icon: AppWindow },
+  { href: "/dashboard/apps", label: "App Registry", icon: AppWindow },
+  { href: "/dashboard/app-access", label: "App Access", icon: Shield },
   { href: "/dashboard/recharge", label: "Recharge", icon: Wallet },
   { href: "/dashboard/analytics", label: "Analytics", icon: BarChart3 },
 ]

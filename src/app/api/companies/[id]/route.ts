@@ -12,14 +12,18 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
 
     // Get users
     const usersSnap = await db.collection("companies").doc(id).collection("users").get()
-    const users = usersSnap.docs.map((d) => ({
-      id: d.id,
-      companyId: id,
-      ...d.data(),
-      passwordHash: undefined,
-      lastLoginAt: d.data().lastLoginAt?.toDate?.()?.toISOString() || "",
-      createdAt: d.data().createdAt?.toDate?.()?.toISOString() || "",
-    }))
+    const users = usersSnap.docs.map((d) => {
+      const userData = d.data()
+      return {
+        id: d.id,
+        companyId: id,
+        ...userData,
+        isLoggedIn: userData.isLoggedIn === true,
+        passwordHash: undefined,
+        lastLoginAt: userData.lastLoginAt?.toDate?.()?.toISOString() || "",
+        createdAt: userData.createdAt?.toDate?.()?.toISOString() || "",
+      }
+    })
 
     // Get app permissions
     const permsSnap = await db.collection("companies").doc(id).collection("appPermissions").get()

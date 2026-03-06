@@ -28,17 +28,16 @@ function isOnlineFromRecord(record: Record<string, unknown>) {
   if (record.isDeleted === true) return false
 
   const lastLoginAtIso = toIsoDate(record.lastLoginAt)
+  const THIRTY_MINUTES = 30 * 60 * 1000
+
   if (lastLoginAtIso) {
     const lastSeenMs = new Date(lastLoginAtIso).getTime()
-    if (!Number.isNaN(lastSeenMs)) {
-      const THIRTY_MINUTES = 30 * 60 * 1000
-      if (Date.now() - lastSeenMs > THIRTY_MINUTES) {
-        return false
-      }
+    if (!Number.isNaN(lastSeenMs) && Date.now() - lastSeenMs <= THIRTY_MINUTES) {
+      return true
     }
   }
 
-  return record.isLoggedIn === true
+  return false
 }
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {

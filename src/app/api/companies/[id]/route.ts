@@ -2,6 +2,45 @@ import { NextRequest, NextResponse } from "next/server"
 import { db } from "@/lib/firebase-admin"
 import { FieldValue } from "firebase-admin/firestore"
 
+function toIsoDate(value: unknown) {
+  if (!value) return ""
+
+  if (typeof value === "string") {
+    const parsed = new Date(value)
+    return Number.isNaN(parsed.getTime()) ? "" : parsed.toISOString()
+  }
+
+  if (value instanceof Date) {
+    return Number.isNaN(value.getTime()) ? "" : value.toISOString()
+  }
+
+  if (typeof value === "object" && value !== null && "toDate" in (value as Record<string, unknown>)) {
+    const maybeDate = (value as { toDate?: () => Date }).toDate?.()
+    if (maybeDate instanceof Date && !Number.isNaN(maybeDate.getTime())) {
+      return maybeDate.toISOString()
+    }
+  }
+
+  return ""
+}
+
+function isOnlineFromRecord(record: Record<string, unknown>) {
+  if (record.isDeleted === true) return false
+
+  const lastLoginAtIso = toIsoDate(record.lastLoginAt)
+  if (lastLoginAtIso) {
+    const lastSeenMs = new Date(lastLoginAtIso).getTime()
+    if (!Number.isNaN(lastSeenMs)) {
+      const THIRTY_MINUTES = 30 * 60 * 1000
+      if (Date.now() - lastSeenMs > THIRTY_MINUTES) {
+        return false
+      }
+    }
+  }
+
+  return record.isLoggedIn === true
+}
+
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const { id } = await params
@@ -18,10 +57,10 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
         id: d.id,
         companyId: id,
         ...userData,
-        isLoggedIn: userData.isLoggedIn === true,
+        isLoggedIn: isOnlineFromRecord(userData),
         passwordHash: undefined,
-        lastLoginAt: userData.lastLoginAt?.toDate?.()?.toISOString() || "",
-        createdAt: userData.createdAt?.toDate?.()?.toISOString() || "",
+        lastLoginAt: toIsoDate(userData.lastLoginAt),
+        createdAt: toIsoDate(userData.createdAt),
       }
     })
 

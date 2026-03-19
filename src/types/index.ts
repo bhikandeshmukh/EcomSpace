@@ -37,6 +37,7 @@ export interface AppPermission {
   companyId: string
   appId: string
   appName: string
+  appVersion?: string
   isAllowed: boolean
   customRate: number
   dailyLimit: number
@@ -102,6 +103,7 @@ export interface ScrapingJob {
 export interface AppDefinition {
   appId: string
   appName: string
+  version?: string
   totalUnitsProcessed: number
 }
 

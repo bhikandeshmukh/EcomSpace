@@ -2,14 +2,22 @@ import { NextRequest, NextResponse } from "next/server"
 import { db } from "@/lib/firebase-admin"
 import { FieldValue } from "firebase-admin/firestore"
 
-async function syncAppNameToCompanyPermissions(appId: string, appName: string) {
+function sanitizeVersion(version: unknown): string {
+  return String(version ?? "").trim()
+}
+
+async function syncAppMetadataToCompanyPermissions(appId: string, appName: string, version: string) {
   const companiesSnap = await db.collection("companies").get()
   await Promise.all(
     companiesSnap.docs.map(async (companyDoc) => {
       const permRef = companyDoc.ref.collection("appPermissions").doc(appId)
       const permSnap = await permRef.get()
       if (permSnap.exists) {
-        await permRef.update({ appName, updatedAt: FieldValue.serverTimestamp() })
+        await permRef.update({
+          appName,
+          appVersion: version,
+          updatedAt: FieldValue.serverTimestamp(),
+        })
       }
     })
   )
@@ -35,7 +43,7 @@ export async function GET() {
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json()
-    const { appId, appName, description = "" } = body
+    const { appId, appName, description = "", version = "" } = body
 
     if (!appId?.trim() || !appName?.trim()) {
       return NextResponse.json({ error: "App ID and App Name required" }, { status: 400 })
@@ -53,6 +61,7 @@ export async function POST(req: NextRequest) {
       appId: docId,
       appName: appName.trim(),
       description: description.trim(),
+      version: sanitizeVersion(version),
       totalUnitsProcessed: 0,
       createdAt: FieldValue.serverTimestamp(),
       updatedAt: FieldValue.serverTimestamp(),
@@ -68,7 +77,7 @@ export async function POST(req: NextRequest) {
 export async function PUT(req: NextRequest) {
   try {
     const body = await req.json()
-    const { appId, appName, description } = body
+    const { appId, appName, description, version } = body
 
     if (!appId?.trim()) {
       return NextResponse.json({ error: "App ID required" }, { status: 400 })
@@ -83,11 +92,18 @@ export async function PUT(req: NextRequest) {
     const updateData: Record<string, unknown> = { updatedAt: FieldValue.serverTimestamp() }
     if (appName !== undefined) updateData.appName = String(appName).trim()
     if (description !== undefined) updateData.description = String(description).trim()
+    if (version !== undefined) updateData.version = sanitizeVersion(version)
 
     await db.collection("apps").doc(docId).update(updateData)
 
-    if (appName !== undefined) {
-      await syncAppNameToCompanyPermissions(docId, String(appName).trim())
+    if (appName !== undefined || version !== undefined) {
+      const snapshot = await db.collection("apps").doc(docId).get()
+      const appData = snapshot.data() || {}
+      await syncAppMetadataToCompanyPermissions(
+        docId,
+        String(appData.appName || "").trim(),
+        sanitizeVersion(appData.version)
+      )
     }
 
     return NextResponse.json({ success: true })

@@ -17,6 +17,7 @@ interface GlobalApp {
   appId: string
   appName: string
   description?: string
+  version?: string
   totalUnitsProcessed?: number
 }
 
@@ -82,6 +83,7 @@ export default function AppAccessPage() {
         body: JSON.stringify({
           appId: app.appId,
           appName: app.appName,
+          appVersion: app.version || "",
           customRate: Number(rate),
           dailyLimit: Number(dailyLimit),
         }),
@@ -195,6 +197,7 @@ export default function AppAccessPage() {
               <TableRow>
                 <TableHead>App ID</TableHead>
                 <TableHead>App Name</TableHead>
+                <TableHead>Version</TableHead>
                 <TableHead>Rate</TableHead>
                 <TableHead>Daily Limit</TableHead>
                 <TableHead>Used Today</TableHead>
@@ -208,6 +211,9 @@ export default function AppAccessPage() {
                 <TableRow key={p.appId}>
                   <TableCell className="font-mono text-xs">{p.appId}</TableCell>
                   <TableCell className="font-medium">{p.appName}</TableCell>
+                  <TableCell>
+                    <Badge variant="outline">{p.appVersion?.trim() || "Not set"}</Badge>
+                  </TableCell>
                   <TableCell>Rs.{p.customRate ?? 1}</TableCell>
                   <TableCell>{p.dailyLimit || "Unlimited"}</TableCell>
                   <TableCell>{p.dailyUsed || 0}</TableCell>
@@ -228,7 +234,7 @@ export default function AppAccessPage() {
                 </TableRow>
               ))}
               {permissions.length === 0 && (
-                <TableRow><TableCell colSpan={8} className="text-center text-muted-foreground py-8">No apps assigned to this company</TableCell></TableRow>
+                <TableRow><TableCell colSpan={9} className="text-center text-muted-foreground py-8">No apps assigned to this company</TableCell></TableRow>
               )}
             </TableBody>
           </Table>
@@ -245,7 +251,7 @@ export default function AppAccessPage() {
             <div>
               <Label>Select App</Label>
               <select className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm" value={assignAppId} onChange={(e) => setAssignAppId(e.target.value)}>
-                {unassignedApps.map((a) => <option key={a.appId} value={a.appId}>{a.appName} ({a.appId})</option>)}
+                {unassignedApps.map((a) => <option key={a.appId} value={a.appId}>{a.appName} ({a.appId}){a.version ? ` | v${a.version}` : ""}</option>)}
               </select>
               {unassignedApps.length === 0 && <p className="text-xs text-muted-foreground mt-1">All apps are already assigned to this company.</p>}
             </div>

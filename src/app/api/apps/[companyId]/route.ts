@@ -25,15 +25,24 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ com
   try {
     const { companyId } = await params
     const body = await req.json()
-    const { appId, appName, isAllowed = true, customRate = 1, dailyLimit = 0 } = body
+    const { appId, appName, appVersion, isAllowed = true, customRate = 1, dailyLimit = 0 } = body
 
     if (!appId || !appName) {
       return NextResponse.json({ error: "appId and appName required" }, { status: 400 })
     }
 
+    const appRef = db.collection("apps").doc(appId)
+    const globalAppSnap = await appRef.get()
+    const globalAppData = globalAppSnap.data() || {}
+    const resolvedAppName = String(globalAppData.appName || appName).trim()
+    const resolvedVersion = String(
+      appVersion ?? globalAppData.version ?? ""
+    ).trim()
+
     await db.collection("companies").doc(companyId)
       .collection("appPermissions").doc(appId).set({
-        appName: appName.trim(),
+        appName: resolvedAppName,
+        appVersion: resolvedVersion,
         isAllowed: Boolean(isAllowed),
         customRate: Math.max(0, Number(customRate ?? 1)),
         dailyLimit: Math.max(0, Number(dailyLimit ?? 0)),
@@ -46,9 +55,10 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ com
       }, { merge: true })
 
     // Register app globally
-    await db.collection("apps").doc(appId).set({
+    await appRef.set({
       appId,
-      appName: appName.trim(),
+      appName: resolvedAppName,
+      version: resolvedVersion,
       updatedAt: FieldValue.serverTimestamp(),
     }, { merge: true })
 

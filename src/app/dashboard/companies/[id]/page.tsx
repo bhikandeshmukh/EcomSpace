@@ -35,8 +35,8 @@ export default function CompanyDetailPage() {
 
   // App permission dialog
   const [appDialogOpen, setAppDialogOpen] = useState(false)
-  const [newAppId, setNewAppId] = useState("MSC8600")
-  const [newAppName, setNewAppName] = useState("EcomSpace Scraper")
+  const [newAppId, setNewAppId] = useState("")
+  const [newAppName, setNewAppName] = useState("")
   const [newRate, setNewRate] = useState("1")
   const [newDailyLimit, setNewDailyLimit] = useState("0")
 

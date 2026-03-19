@@ -16,6 +16,7 @@ interface GlobalApp {
   appId: string
   appName: string
   description?: string
+  version?: string
   totalUnitsProcessed?: number
 }
 
@@ -28,11 +29,13 @@ export default function AppsPage() {
   const [newAppId, setNewAppId] = useState("")
   const [newAppName, setNewAppName] = useState("")
   const [newAppDesc, setNewAppDesc] = useState("")
+  const [newAppVersion, setNewAppVersion] = useState("")
 
   const [editOpen, setEditOpen] = useState(false)
   const [editAppId, setEditAppId] = useState("")
   const [editAppName, setEditAppName] = useState("")
   const [editAppDesc, setEditAppDesc] = useState("")
+  const [editAppVersion, setEditAppVersion] = useState("")
 
   const fetchApps = async () => {
     const data = await fetch("/api/apps").then((r) => r.json())
@@ -54,7 +57,12 @@ export default function AppsPage() {
       const res = await fetch("/api/apps", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ appId: newAppId.trim(), appName: newAppName.trim(), description: newAppDesc.trim() }),
+        body: JSON.stringify({
+          appId: newAppId.trim(),
+          appName: newAppName.trim(),
+          description: newAppDesc.trim(),
+          version: newAppVersion.trim(),
+        }),
       })
       const data = await res.json()
       if (!res.ok) {
@@ -67,6 +75,7 @@ export default function AppsPage() {
       setNewAppId("")
       setNewAppName("")
       setNewAppDesc("")
+      setNewAppVersion("")
       await fetchApps()
     } catch {
       toast.error("Failed")
@@ -79,6 +88,7 @@ export default function AppsPage() {
     setEditAppId(app.appId)
     setEditAppName(app.appName)
     setEditAppDesc(app.description || "")
+    setEditAppVersion(app.version || "")
     setEditOpen(true)
   }
 
@@ -93,7 +103,12 @@ export default function AppsPage() {
       const res = await fetch("/api/apps", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ appId: editAppId.trim(), appName: editAppName.trim(), description: editAppDesc.trim() }),
+        body: JSON.stringify({
+          appId: editAppId.trim(),
+          appName: editAppName.trim(),
+          description: editAppDesc.trim(),
+          version: editAppVersion.trim(),
+        }),
       })
       const data = await res.json()
       if (!res.ok) {
@@ -144,9 +159,9 @@ export default function AppsPage() {
       <div className="flex items-center justify-between gap-4">
         <div>
           <h2 className="text-lg font-semibold flex items-center gap-2"><AppWindow className="h-5 w-5" /> App Registry</h2>
-          <p className="text-sm text-muted-foreground">Create, edit, and delete global app definitions.</p>
+          <p className="text-sm text-muted-foreground">Create, edit, and delete global app definitions, including required desktop app version.</p>
         </div>
-        <Button onClick={() => { setNewAppId(""); setNewAppName(""); setNewAppDesc(""); setNewAppOpen(true) }}>
+        <Button onClick={() => { setNewAppId(""); setNewAppName(""); setNewAppDesc(""); setNewAppVersion(""); setNewAppOpen(true) }}>
           <Plus className="mr-2 h-4 w-4" /> New App
         </Button>
       </div>
@@ -161,6 +176,7 @@ export default function AppsPage() {
               <TableRow>
                 <TableHead>App ID</TableHead>
                 <TableHead>App Name</TableHead>
+                <TableHead>Version</TableHead>
                 <TableHead>Description</TableHead>
                 <TableHead>Total Units</TableHead>
                 <TableHead>Actions</TableHead>
@@ -171,6 +187,9 @@ export default function AppsPage() {
                 <TableRow key={app.appId}>
                   <TableCell className="font-mono text-xs">{app.appId}</TableCell>
                   <TableCell className="font-medium">{app.appName}</TableCell>
+                  <TableCell>
+                    <Badge variant="outline">{app.version?.trim() || "Not set"}</Badge>
+                  </TableCell>
                   <TableCell className="text-xs text-muted-foreground max-w-[320px] truncate">{app.description || "-"}</TableCell>
                   <TableCell>
                     <Badge variant="secondary">{formatNumber(app.totalUnitsProcessed || 0)}</Badge>
@@ -188,7 +207,7 @@ export default function AppsPage() {
                 </TableRow>
               ))}
               {apps.length === 0 && (
-                <TableRow><TableCell colSpan={5} className="text-center text-muted-foreground py-8">No apps defined</TableCell></TableRow>
+                <TableRow><TableCell colSpan={6} className="text-center text-muted-foreground py-8">No apps defined</TableCell></TableRow>
               )}
             </TableBody>
           </Table>
@@ -209,6 +228,10 @@ export default function AppsPage() {
             <div>
               <Label>App Name</Label>
               <Input placeholder="e.g. EcomSpace Scraper" value={newAppName} onChange={(e) => setNewAppName(e.target.value)} />
+            </div>
+            <div>
+              <Label>Required Version</Label>
+              <Input placeholder="e.g. 3.1.0" value={newAppVersion} onChange={(e) => setNewAppVersion(e.target.value)} />
             </div>
             <div>
               <Label>Description (optional)</Label>
@@ -236,6 +259,10 @@ export default function AppsPage() {
             <div>
               <Label>App Name</Label>
               <Input value={editAppName} onChange={(e) => setEditAppName(e.target.value)} />
+            </div>
+            <div>
+              <Label>Required Version</Label>
+              <Input value={editAppVersion} onChange={(e) => setEditAppVersion(e.target.value)} />
             </div>
             <div>
               <Label>Description (optional)</Label>

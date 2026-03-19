@@ -22,7 +22,7 @@ export interface User {
   role: "admin" | "user"
   isLoggedIn: boolean
   isDeleted: boolean
-  passwordHash?: string
+  passwordHashV2?: string
   totalUnitsProcessed: number
   totalCreditsUsed: number
   totalJobsRun: number

@@ -58,6 +58,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
         ...userData,
         isLoggedIn: isOnlineFromRecord(userData),
         passwordHash: undefined,
+        passwordHashV2: undefined,
         lastLoginAt: toIsoDate(userData.lastLoginAt),
         createdAt: toIsoDate(userData.createdAt),
       }

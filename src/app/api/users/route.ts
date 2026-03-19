@@ -66,6 +66,7 @@ export async function GET(req: NextRequest) {
           ...data,
           isLoggedIn: isOnlineFromRecord(data),
           passwordHash: undefined,
+          passwordHashV2: undefined,
           lastLoginAt: toIsoDate(data.lastLoginAt),
           createdAt: toIsoDate(data.createdAt),
         }
@@ -88,6 +89,7 @@ export async function GET(req: NextRequest) {
           ...userData,
           isLoggedIn: isOnlineFromRecord(userData),
           passwordHash: undefined,
+          passwordHashV2: undefined,
           lastLoginAt: toIsoDate(userData.lastLoginAt),
           createdAt: toIsoDate(userData.createdAt),
         })
@@ -118,12 +120,13 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Username already exists in this company" }, { status: 409 })
     }
 
-    const passwordHash = await bcryptjs.hash(password, 12)
+    const passwordHashV2 = await bcryptjs.hash(password, 12)
 
     await db.collection("companies").doc(companyId).collection("users").doc(userId).set({
       username: username.trim(),
       displayName: (displayName || username).trim(),
-      passwordHash,
+      passwordHashV2,
+      authSchemaVersion: 2,
       role,
       isLoggedIn: false,
       isDeleted: false,
@@ -158,7 +161,11 @@ export async function PUT(req: NextRequest) {
       updateData.isDeleted = deleted
       if (deleted) updateData.isLoggedIn = false
     }
-    if (password) updateData.passwordHash = await bcryptjs.hash(password, 12)
+    if (password) {
+      updateData.passwordHashV2 = await bcryptjs.hash(password, 12)
+      updateData.authSchemaVersion = 2
+      updateData.passwordHash = FieldValue.delete()
+    }
 
     await db.collection("companies").doc(companyId).collection("users").doc(userId).update(updateData)
     return NextResponse.json({ success: true })

@@ -18,6 +18,7 @@ function getServiceAccount(): ServiceAccount {
   }
 
   const candidates = [
+    join(process.cwd(), "..", "serviceAccountKey.json"),
     join(process.cwd(), "serviceAccountKey.json"),
     join(process.cwd(), "src", "firebase", "serviceAccountKey.json"),
   ]

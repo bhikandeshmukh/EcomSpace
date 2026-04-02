@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
-import { useState, useEffect } from "react"
+import { useState, useEffect, useSyncExternalStore } from "react"
 import {
   LayoutDashboard, Building2, Users, AppWindow, Shield, Wallet,
   BarChart3, LogOut, Menu, X, ChevronRight
@@ -23,12 +23,16 @@ const navItems = [
   { href: "/dashboard/analytics", label: "Analytics", icon: BarChart3 },
 ]
 
+const subscribe = () => () => {}
+
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
   const router = useRouter()
   const [sidebarOpen, setSidebarOpen] = useState(false)
-  const [email] = useState(() =>
-    typeof window === "undefined" ? "Admin" : (localStorage.getItem("admin_email") || "Admin")
+  const email = useSyncExternalStore(
+    subscribe,
+    () => localStorage.getItem("admin_email") || "Admin",
+    () => "Admin"
   )
 
   useEffect(() => {

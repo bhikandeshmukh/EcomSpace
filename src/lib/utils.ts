@@ -35,6 +35,17 @@ export function formatDateTime(date: Date | string | number): string {
   })
 }
 
+export function formatMonthLabel(value: string): string {
+  const match = /^(\d{4})-(\d{2})$/.exec(value)
+  if (!match) return value
+
+  const parsed = new Date(Number(match[1]), Number(match[2]) - 1, 1)
+  return parsed.toLocaleDateString("en-IN", {
+    month: "short",
+    year: "numeric",
+  })
+}
+
 export function getInitials(name: string): string {
   return name
     .split(" ")

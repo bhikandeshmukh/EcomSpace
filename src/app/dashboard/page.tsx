@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Building2, Users, Wallet, BarChart3, Activity, TrendingUp, Gauge, Rocket, AlertTriangle, ChartNoAxesCombined } from "lucide-react"
-import { formatCurrency, formatNumber } from "@/lib/utils"
+import { formatCurrency, formatMonthLabel, formatNumber } from "@/lib/utils"
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LineChart, Line } from "recharts"
 
 interface DashboardJob {
@@ -35,6 +35,16 @@ interface DashboardData {
   companyList: Array<{ id: string; name: string; balance: number; units: number; jobs: number }>
 }
 
+const chartTheme = {
+  grid: "var(--border)",
+  tooltipBg: "var(--card)",
+  tooltipBorder: "1px solid var(--border)",
+  tooltipText: "var(--foreground)",
+  tooltipMuted: "var(--muted-foreground)",
+  primary: "var(--primary)",
+  secondary: "var(--chart-2)",
+}
+
 export default function DashboardPage() {
   const [data, setData] = useState<DashboardData | null>(null)
   const [loading, setLoading] = useState(true)
@@ -43,12 +53,12 @@ export default function DashboardPage() {
     fetch("/api/analytics")
       .then((r) => r.json())
       .then(setData)
-      .catch(() => { })
+      .catch(() => {})
       .finally(() => setLoading(false))
   }, [])
 
   if (loading) {
-    return <div className="flex items-center justify-center h-64"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" /></div>
+    return <div className="flex h-64 items-center justify-center"><div className="h-8 w-8 animate-spin rounded-full border-b-2 border-primary" /></div>
   }
 
   if (!data) {
@@ -62,37 +72,39 @@ export default function DashboardPage() {
     { label: "Units Processed", value: formatNumber(data.totalUnitsProcessed), sub: `${formatNumber(data.totalJobsRun)} jobs`, icon: BarChart3, color: "text-purple-500" },
   ]
 
-  const totalSuccess = data.recentJobs.reduce((sum, j) => sum + (j.successCount || 0), 0)
-  const totalFailed = data.recentJobs.reduce((sum, j) => sum + (j.failedCount || 0), 0)
+  const totalSuccess = data.recentJobs.reduce((sum, job) => sum + (job.successCount || 0), 0)
+  const totalFailed = data.recentJobs.reduce((sum, job) => sum + (job.failedCount || 0), 0)
   const totalAttempts = totalSuccess + totalFailed
   const successRate = totalAttempts > 0 ? (totalSuccess / totalAttempts) * 100 : 0
 
   const avgRevenuePerJob = data.totalJobsRun > 0 ? data.totalRevenue / data.totalJobsRun : 0
   const avgUnitsPerJob = data.totalJobsRun > 0 ? data.totalUnitsProcessed / data.totalJobsRun : 0
 
-  const runningJobs = data.recentJobs.filter((j) => j.status === "running").length
-  const failedJobs = data.recentJobs.filter((j) => j.status === "failed").length
+  const runningJobs = data.recentJobs.filter((job) => job.status === "running").length
+  const failedJobs = data.recentJobs.filter((job) => job.status === "failed").length
 
-  const hasMonthlyTrend = data.monthlyRevenue.some((m) => (m.revenue || 0) > 0 || (m.units || 0) > 0)
+  const hasMonthlyTrend = data.monthlyRevenue.some((row) => (row.revenue || 0) > 0 || (row.units || 0) > 0)
 
   const topCompanies = [...(data.companyList || [])].sort((a, b) => (b.units || 0) - (a.units || 0)).slice(0, 6)
 
   const topAppsMap = new Map<string, { appName: string; jobs: number; units: number; credits: number }>()
   for (const job of data.recentJobs) {
     const key = job.appName || "Unknown App"
-    const prev = topAppsMap.get(key) || { appName: key, jobs: 0, units: 0, credits: 0 }
+    const previous = topAppsMap.get(key) || { appName: key, jobs: 0, units: 0, credits: 0 }
+
     topAppsMap.set(key, {
       appName: key,
-      jobs: prev.jobs + 1,
-      units: prev.units + (job.totalUrls || 0),
-      credits: prev.credits + (job.creditsUsed || 0),
+      jobs: previous.jobs + 1,
+      units: previous.units + (job.totalUrls || 0),
+      credits: previous.credits + (job.creditsUsed || 0),
     })
   }
+
   const topApps = Array.from(topAppsMap.values()).sort((a, b) => b.units - a.units).slice(0, 5)
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between gap-4 flex-wrap">
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h2 className="text-xl font-semibold">Overview Dashboard</h2>
           <p className="text-sm text-muted-foreground">Business health, usage trends, and performance insights in one place.</p>
@@ -102,23 +114,21 @@ export default function DashboardPage() {
         </Link>
       </div>
 
-      {/* Primary stats */}
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-        {stats.map((s) => (
-          <Card key={s.label}>
+        {stats.map((stat) => (
+          <Card key={stat.label}>
             <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-sm font-medium text-muted-foreground">{s.label}</CardTitle>
-              <s.icon className={`h-5 w-5 ${s.color}`} />
+              <CardTitle className="text-sm font-medium text-muted-foreground">{stat.label}</CardTitle>
+              <stat.icon className={`h-5 w-5 ${stat.color}`} />
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold">{s.value}</div>
-              <p className="text-xs text-muted-foreground mt-1">{s.sub}</p>
+              <div className="text-2xl font-bold">{stat.value}</div>
+              <p className="mt-1 text-xs text-muted-foreground">{stat.sub}</p>
             </CardContent>
           </Card>
         ))}
       </div>
 
-      {/* Quick insight cards */}
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         <Card>
           <CardContent className="pt-6">
@@ -169,7 +179,6 @@ export default function DashboardPage() {
         </Card>
       </div>
 
-      {/* Charts */}
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>
           <CardHeader>
@@ -179,21 +188,22 @@ export default function DashboardPage() {
           </CardHeader>
           <CardContent>
             {!hasMonthlyTrend ? (
-              <p className="text-sm text-muted-foreground py-16 text-center">No monthly trend data yet</p>
+              <p className="py-16 text-center text-sm text-muted-foreground">No monthly trend data yet</p>
             ) : (
               <div className="h-64">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={data.monthlyRevenue}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                    <XAxis dataKey="month" fontSize={12} tickLine={false} axisLine={false} />
-                    <YAxis fontSize={12} tickLine={false} axisLine={false} tickFormatter={(v) => `₹${v}`} />
+                    <CartesianGrid stroke={chartTheme.grid} strokeDasharray="3 3" />
+                    <XAxis axisLine={false} dataKey="month" fontSize={12} tickFormatter={formatMonthLabel} tickLine={false} />
+                    <YAxis axisLine={false} fontSize={12} tickFormatter={(value) => formatCurrency(Number(value)).replace(".00", "")} tickLine={false} />
                     <Tooltip
-                      contentStyle={{ background: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: "8px", color: "hsl(var(--foreground))" }}
-                      itemStyle={{ color: "hsl(var(--foreground))" }}
-                      labelStyle={{ color: "hsl(var(--muted-foreground))" }}
-                      formatter={(value: number) => [`₹${value.toFixed(2)}`, "Revenue"]}
+                      contentStyle={{ background: chartTheme.tooltipBg, border: chartTheme.tooltipBorder, borderRadius: "8px", color: chartTheme.tooltipText }}
+                      itemStyle={{ color: chartTheme.tooltipText }}
+                      labelStyle={{ color: chartTheme.tooltipMuted }}
+                      formatter={(value: number) => [formatCurrency(Number(value)), "Revenue"]}
+                      labelFormatter={(label) => formatMonthLabel(String(label))}
                     />
-                    <Bar dataKey="revenue" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="revenue" fill={chartTheme.primary} radius={[4, 4, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
@@ -209,20 +219,22 @@ export default function DashboardPage() {
           </CardHeader>
           <CardContent>
             {!hasMonthlyTrend ? (
-              <p className="text-sm text-muted-foreground py-16 text-center">No monthly trend data yet</p>
+              <p className="py-16 text-center text-sm text-muted-foreground">No monthly trend data yet</p>
             ) : (
               <div className="h-64">
                 <ResponsiveContainer width="100%" height="100%">
                   <LineChart data={data.monthlyRevenue}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                    <XAxis dataKey="month" fontSize={12} tickLine={false} axisLine={false} />
-                    <YAxis fontSize={12} tickLine={false} axisLine={false} />
+                    <CartesianGrid stroke={chartTheme.grid} strokeDasharray="3 3" />
+                    <XAxis axisLine={false} dataKey="month" fontSize={12} tickFormatter={formatMonthLabel} tickLine={false} />
+                    <YAxis axisLine={false} fontSize={12} tickLine={false} />
                     <Tooltip
-                      contentStyle={{ background: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: "8px", color: "hsl(var(--foreground))" }}
-                      itemStyle={{ color: "hsl(var(--foreground))" }}
-                      labelStyle={{ color: "hsl(var(--muted-foreground))" }}
+                      contentStyle={{ background: chartTheme.tooltipBg, border: chartTheme.tooltipBorder, borderRadius: "8px", color: chartTheme.tooltipText }}
+                      itemStyle={{ color: chartTheme.tooltipText }}
+                      labelStyle={{ color: chartTheme.tooltipMuted }}
+                      formatter={(value: number) => [formatNumber(Number(value)), "Units"]}
+                      labelFormatter={(label) => formatMonthLabel(String(label))}
                     />
-                    <Line type="monotone" dataKey="units" stroke="hsl(var(--chart-2))" strokeWidth={2} dot={{ fill: "hsl(var(--chart-2))" }} name="Units" />
+                    <Line dataKey="units" dot={{ fill: chartTheme.secondary }} name="Units" stroke={chartTheme.secondary} strokeWidth={2} type="monotone" />
                   </LineChart>
                 </ResponsiveContainer>
               </div>
@@ -232,7 +244,6 @@ export default function DashboardPage() {
       </div>
 
       <div className="grid gap-6 xl:grid-cols-3">
-        {/* Recent jobs */}
         <Card className="xl:col-span-2">
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
@@ -255,7 +266,7 @@ export default function DashboardPage() {
                 <TableBody>
                   {data.recentJobs.slice(0, 12).map((job) => (
                     <TableRow key={job.id}>
-                      <TableCell className="font-medium text-xs">{job.companyName}</TableCell>
+                      <TableCell className="text-xs font-medium">{job.companyName}</TableCell>
                       <TableCell className="text-xs">{job.appName}</TableCell>
                       <TableCell className="text-xs">{job.userName}</TableCell>
                       <TableCell className="text-xs">{formatNumber(job.totalUrls || 0)}</TableCell>
@@ -268,7 +279,7 @@ export default function DashboardPage() {
                     </TableRow>
                   ))}
                   {data.recentJobs.length === 0 && (
-                    <TableRow><TableCell colSpan={6} className="text-center text-muted-foreground">No recent jobs</TableCell></TableRow>
+                    <TableRow><TableCell className="text-center text-muted-foreground" colSpan={6}>No recent jobs</TableCell></TableRow>
                   )}
                 </TableBody>
               </Table>
@@ -276,7 +287,6 @@ export default function DashboardPage() {
           </CardContent>
         </Card>
 
-        {/* Side insights */}
         <div className="space-y-6">
           <Card>
             <CardHeader>
@@ -285,9 +295,9 @@ export default function DashboardPage() {
             <CardContent className="space-y-3">
               {topApps.map((app) => (
                 <div key={app.appName} className="rounded-md border p-3">
-                  <p className="font-medium text-sm">{app.appName}</p>
-                  <p className="text-xs text-muted-foreground mt-1">{formatNumber(app.jobs)} jobs • {formatNumber(app.units)} urls</p>
-                  <p className="text-xs font-mono mt-1">{formatCurrency(app.credits)}</p>
+                  <p className="text-sm font-medium">{app.appName}</p>
+                  <p className="mt-1 text-xs text-muted-foreground">{formatNumber(app.jobs)} jobs | {formatNumber(app.units)} urls</p>
+                  <p className="mt-1 text-xs font-mono">{formatCurrency(app.credits)}</p>
                 </div>
               ))}
               {topApps.length === 0 && <p className="text-sm text-muted-foreground">No app activity yet</p>}
@@ -299,13 +309,13 @@ export default function DashboardPage() {
               <CardTitle className="text-base">Top Companies</CardTitle>
             </CardHeader>
             <CardContent className="space-y-2">
-              {topCompanies.map((c) => (
-                <div key={c.id} className="flex items-center justify-between text-sm">
+              {topCompanies.map((company) => (
+                <div key={company.id} className="flex items-center justify-between text-sm">
                   <div className="min-w-0">
-                    <p className="font-medium truncate">{c.name}</p>
-                    <p className="text-xs text-muted-foreground">{c.id}</p>
+                    <p className="truncate font-medium">{company.name}</p>
+                    <p className="text-xs text-muted-foreground">{company.id}</p>
                   </div>
-                  <Badge variant="secondary">{formatNumber(c.units)} units</Badge>
+                  <Badge variant="secondary">{formatNumber(company.units)} units</Badge>
                 </div>
               ))}
               {topCompanies.length === 0 && <p className="text-sm text-muted-foreground">No company stats yet</p>}

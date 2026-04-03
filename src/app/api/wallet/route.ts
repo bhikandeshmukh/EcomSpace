@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { db } from "@/lib/firebase-admin"
 import { FieldValue } from "firebase-admin/firestore"
+import { randomUUID } from "node:crypto"
 
 export async function POST(req: NextRequest) {
   try {
@@ -12,41 +13,50 @@ export async function POST(req: NextRequest) {
     }
 
     const companyRef = db.collection("companies").doc(companyId)
-    const companyDoc = await companyRef.get()
+    const txnId = `recharge_${randomUUID()}`
 
-    if (!companyDoc.exists) {
-      return NextResponse.json({ error: "Company not found" }, { status: 404 })
-    }
+    const result = await db.runTransaction(async (transaction) => {
+      // READ inside transaction — gets a consistent snapshot
+      const companyDoc = await transaction.get(companyRef)
 
-    const currentBalance = Number(companyDoc.data()?.walletBalance || 0)
-    const newBalance = currentBalance + Number(amount)
+      if (!companyDoc.exists) {
+        throw new Error("Company not found")
+      }
 
-    // Update balance
-    await companyRef.update({
-      walletBalance: FieldValue.increment(Number(amount)),
-      updatedAt: FieldValue.serverTimestamp(),
-    })
+      // COMPUTE from transactional read — guaranteed consistent
+      const currentBalance = Number(companyDoc.data()?.walletBalance || 0)
+      const newBalance = currentBalance + Number(amount)
 
-    // Save recharge history
-    const now = new Date()
-    const txnId = `recharge_${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, "0")}${String(now.getDate()).padStart(2, "0")}_${String(now.getHours()).padStart(2, "0")}${String(now.getMinutes()).padStart(2, "0")}${String(now.getSeconds()).padStart(2, "0")}`
-    await companyRef.collection("walletTransactions").doc(txnId).set({
-      type: "recharge",
-      amount: Number(amount),
-      description: description.trim(),
-      performedBy: performedBy.trim(),
-      balanceBefore: currentBalance,
-      balanceAfter: newBalance,
-      createdAt: FieldValue.serverTimestamp(),
+      // WRITE 1: Update wallet balance (direct set, not increment — we own the read)
+      transaction.update(companyRef, {
+        walletBalance: newBalance,
+        updatedAt: FieldValue.serverTimestamp(),
+      })
+
+      // WRITE 2: Save recharge history atomically in the same transaction
+      const txnRef = companyRef.collection("walletTransactions").doc(txnId)
+      transaction.set(txnRef, {
+        type: "recharge",
+        amount: Number(amount),
+        description: description.trim(),
+        performedBy: performedBy.trim(),
+        balanceBefore: currentBalance,
+        balanceAfter: newBalance,
+        createdAt: FieldValue.serverTimestamp(),
+      })
+
+      return { balanceBefore: currentBalance, balanceAfter: newBalance }
     })
 
     return NextResponse.json({
       success: true,
-      balanceBefore: currentBalance,
-      balanceAfter: newBalance,
+      transactionId: txnId,
+      ...result,
     })
   } catch (err) {
-    return NextResponse.json({ error: String(err) }, { status: 500 })
+    const message = err instanceof Error ? err.message : String(err)
+    const status = message === "Company not found" ? 404 : 500
+    return NextResponse.json({ error: message }, { status })
   }
 }
 
